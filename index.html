@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fotometria de Chama - Modelo de Bohr</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .bunsen-burner {
+            position: relative;
+            width: 60px;
+            height: 120px;
+            background: linear-gradient(to right, #4a5568, #718096, #4a5568);
+            border-radius: 4px 4px 0 0;
+            margin: 0 auto;
+        }
+        .base {
+            width: 100px;
+            height: 20px;
+            background: #2d3748;
+            margin: 0 auto;
+            border-radius: 4px;
+        }
+        .flame-container {
+            position: absolute;
+            top: -100px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 80px;
+            height: 110px;
+            filter: blur(8px);
+            transition: all 0.5s ease;
+        }
+        .flame-inner {
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at bottom, rgba(255,255,255,0.9) 0%, rgba(100,100,255,0.6) 40%, transparent 80%);
+            border-radius: 50% 50% 20% 20%;
+            animation: flicker 0.1s infinite alternate;
+        }
+        @keyframes flicker {
+            0% { transform: scale(1); opacity: 0.9; }
+            100% { transform: scale(1.05); opacity: 1; }
+        }
+        .particle {
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .metal-btn {
+            transition: all 0.2s;
+        }
+        .metal-btn:hover {
+            transform: scale(1.05);
+        }
+        .active-metal {
+            outline: 3px solid #4299e1;
+            box-shadow: 0 0 15px rgba(66, 153, 225, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen flex flex-col items-center p-4 md:p-8">
+
+    <header class="text-center mb-8">
+        <h1 class="text-3xl font-bold text-blue-400">Laboratório Virtual: Salto Quântico</h1>
+        <p class="text-gray-400 mt-2">Selecione um metal para ver a cor da chama (Modelo de Bohr)</p>
+    </header>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 w-full max-w-6xl">
+        
+        <!-- Flame Display Area -->
+        <div class="bg-black rounded-2xl p-12 flex flex-col items-center justify-end h-[500px] relative overflow-hidden border border-gray-700 shadow-2xl">
+            <!-- Background Glow -->
+            <div id="glow" class="absolute inset-0 transition-opacity duration-1000 opacity-20"></div>
+            
+            <div class="flame-container" id="main-flame">
+                <div class="flame-inner" id="flame-core"></div>
+            </div>
+            
+            <div class="bunsen-burner"></div>
+            <div class="base"></div>
+            
+            <div id="metal-info" class="absolute top-6 left-6 bg-gray-800/80 p-4 rounded-lg border border-gray-600 hidden">
+                <h3 id="metal-name" class="text-xl font-bold"></h3>
+                <p id="metal-desc" class="text-sm text-gray-300 italic mt-1"></p>
+            </div>
+        </div>
+
+        <!-- Controls Area -->
+        <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700">
+            <h2 class="text-xl font-semibold mb-6 border-b border-gray-700 pb-2">Metais Disponíveis</h2>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-4" id="buttons-grid">
+                <!-- Buttons will be generated here -->
+            </div>
+
+            <div class="mt-8 p-4 bg-blue-900/30 rounded-xl border border-blue-800">
+                <h3 class="font-bold text-blue-300 mb-2">Por que isso acontece?</h3>
+                <p class="text-sm text-gray-300 leading-relaxed">
+                    Segundo <strong>Niels Bohr</strong>, ao aquecer o metal, os elétrons absorvem energia e saltam para camadas mais externas. Ao retornarem para o estado fundamental, eles liberam essa energia extra na forma de luz com um comprimento de onda específico (cor), único para cada elemento.
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const metals = [
+            { id: 'cu', name: 'Cobre', color: '#00ffcc', glow: 'rgba(0, 255, 204, 0.5)', desc: 'Verde Esmeralda / Azulado' },
+            { id: 'na', name: 'Sódio', color: '#ffcc00', glow: 'rgba(255, 204, 0, 0.5)', desc: 'Amarelo Intenso' },
+            { id: 'mg', name: 'Magnésio', color: '#ffffff', glow: 'rgba(255, 255, 255, 0.5)', desc: 'Branco Brilhante (Flash)' },
+            { id: 'sr', name: 'Estrôncio', color: '#ff0033', glow: 'rgba(255, 0, 51, 0.5)', desc: 'Vermelho Carmesim' },
+            { id: 'ba', name: 'Bário', color: '#ccff33', glow: 'rgba(204, 255, 51, 0.5)', desc: 'Verde Maçã / Amarelado' },
+            { id: 'k', name: 'Potássio', color: '#cc99ff', glow: 'rgba(204, 153, 255, 0.5)', desc: 'Violeta / Lilás' },
+            { id: 'cr', name: 'Cromo', color: '#99ff66', glow: 'rgba(153, 255, 102, 0.5)', desc: 'Verde Amarelado' },
+            { id: 'ni', name: 'Níquel', color: '#66ff99', glow: 'rgba(102, 255, 153, 0.5)', desc: 'Verde Claro / Prateado' }
+        ];
+
+        const grid = document.getElementById('buttons-grid');
+        const flameCore = document.getElementById('flame-core');
+        const glow = document.getElementById('glow');
+        const info = document.getElementById('metal-info');
+        const nameDisplay = document.getElementById('metal-name');
+        const descDisplay = document.getElementById('metal-desc');
+
+        function updateFlame(metal, btn) {
+            // Update UI buttons
+            document.querySelectorAll('.metal-btn').forEach(b => b.classList.remove('active-metal'));
+            btn.classList.add('active-metal');
+
+            // Update Flame
+            flameCore.style.background = `radial-gradient(ellipse at bottom, #fff 0%, ${metal.color} 50%, transparent 90%)`;
+            glow.style.background = metal.color;
+            glow.style.opacity = "0.3";
+
+            // Update Info
+            info.classList.remove('hidden');
+            nameDisplay.innerText = metal.name;
+            nameDisplay.style.color = metal.color;
+            descDisplay.innerText = metal.desc;
+
+            // Sparkle effect
+            createParticles(metal.color);
+        }
+
+        function createParticles(color) {
+            for(let i=0; i<15; i++) {
+                setTimeout(() => {
+                    const p = document.createElement('div');
+                    p.className = 'particle';
+                    p.style.backgroundColor = color;
+                    p.style.left = '50%';
+                    p.style.bottom = '120px';
+                    p.style.boxShadow = `0 0 10px ${color}`;
+                    
+                    const container = document.querySelector('.bg-black');
+                    container.appendChild(p);
+
+                    const angle = Math.random() * Math.PI * 2;
+                    const dist = 50 + Math.random() * 100;
+                    const tx = Math.cos(angle) * dist;
+                    const ty = -Math.random() * 200;
+
+                    p.animate([
+                        { transform: 'translate(-50%, 0) scale(1)', opacity: 1 },
+                        { transform: `translate(calc(-50% + ${tx}px), ${ty}px) scale(0)`, opacity: 0 }
+                    ], {
+                        duration: 1000 + Math.random() * 1000,
+                        easing: 'ease-out'
+                    }).onfinish = () => p.remove();
+                }, i * 50);
+            }
+        }
+
+        // Initialize Buttons
+        metals.forEach(metal => {
+            const btn = document.createElement('button');
+            btn.className = 'metal-btn bg-gray-700 p-3 rounded-lg text-sm font-medium hover:bg-gray-600 border border-gray-600';
+            btn.innerText = metal.name;
+            btn.onclick = () => updateFlame(metal, btn);
+            grid.appendChild(btn);
+        });
+
+        // Default flame state
+        function resetFlame() {
+            flameCore.style.background = `radial-gradient(ellipse at bottom, rgba(255,255,255,0.9) 0%, rgba(100,100,255,0.6) 40%, transparent 80%)`;
+            glow.style.opacity = "0";
+        }
+    </script>
+</body>
+</html>
